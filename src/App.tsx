@@ -50,40 +50,45 @@ export default function App() {
 const [tIdx, setTIdx] = useState(0);
   const [cityName, setCityName] = useState("حسب موقعك");  const [prayers, setPrayers] = useState(PRAYERS);
 
-  useEffect(() => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      try {
-        const { latitude, longitude } = pos.coords;
-        const u1 = "http" + "s://nominatim.openstreetmap.org/reverse?format=json&lat=" + latitude + "&lon=" + longitude + "&accept-language=ar";
-        const geoRes = await fetch(u1);
-        const geoData = await geoRes.json();
-        setCityName(geoData?.address?.city || geoData?.address?.town || geoData?.address?.state || "موقعك");
+useEffect(() => {
+    try {
+      if (typeof navigator === "undefined" || !navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const { latitude, longitude } = pos.coords;
+            const u1 = ["https", "://nominatim.", "openstreetmap.", "org/reverse?format=json&lat="].join("") + latitude + "&lon=" + longitude + "&accept-language=ar";
+            const geoRes = await fetch(u1);
+            const geoData = await geoRes.json();
+            const c = geoData?.address?.city || geoData?.address?.town || geoData?.address?.state;
+            if (c) setCityName(c);
 
-        const u2 = ["https", "://api.", "aladhan.", "com/v1/timings?latitude="].join("") + latitude + "&longitude=" + longitude + "&method=3";
-        const ptRes = await fetch(u2);
-        const ptData = await ptRes.json();
-        const t = ptData?.data?.timings;
-        if (t) {
-          
-          
-const fmt = (s: string) => {
-            const [h, m] = s.split(":").map(Number);
-            const h12 = String(h % 12 || 12).padStart(2, "0");
-            const m2 = String(m).padStart(2, "0");
-            return h12 + ":" + m2 + (h >= 12 ? " م" : " ص");
-          };
-          setPrayers([
-            { name: "الفجر (الصباح)", time: fmt(t.Fajr), on: false },
-            { name: "الشروق", time: fmt(t.Sunrise), on: false },
-            { name: "الظهر", time: fmt(t.Dhuhr), on: false },
-            { name: "العصر", time: fmt(t.Asr), on: false },
-            { name: "المغرب", time: fmt(t.Maghrib), on: false },
-            { name: "العشاء", time: fmt(t.Isha), on: true }
-          ]);
-        }
-      } catch {}
-    }, () => setCityName("الضعين"));
+            const u2 = ["https", "://api.", "aladhan.", "com/v1/timings?latitude="].join("") + latitude + "&longitude=" + longitude + "&method=3";
+            const ptRes = await fetch(u2);
+            const ptData = await ptRes.json();
+            const t = ptData?.data?.timings;
+            if (t && t.Fajr) {
+              const fmt = (s: string) => {
+                const [h, m] = s.split(":").map(Number);
+                const h12 = String(h % 12 || 12).padStart(2, "0");
+                const m2 = String(m).padStart(2, "0");
+                return h12 + ":" + m2 + (h >= 12 ? " م" : " ص");
+              };
+              setPrayers([
+                { name: "الفجر (الصباح)", time: fmt(t.Fajr), on: false },
+                { name: "الشروق", time: fmt(t.Sunrise), on: false },
+                { name: "الظهر", time: fmt(t.Dhuhr), on: false },
+                { name: "العصر", time: fmt(t.Asr), on: false },
+                { name: "المغرب", time: fmt(t.Maghrib), on: false },
+                { name: "العشاء", time: fmt(t.Isha), on: true }
+              ]);
+            }
+          } catch {}
+        },
+        () => setCityName("الضعين"),
+        { timeout: 6000 }
+      );
+    } catch {}
   }, []);
 
   useEffect(() => { savePrefs({ surahId, hafizMode: hafiz }); }, [surahId, hafiz]);

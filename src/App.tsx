@@ -1,4 +1,4 @@
-﻿import { BookOpen, Clock, Flame, Heart, Moon, Pause, Play, Sparkles, Square, Sun, User } from "lucide-react";
+import { useState, useEffect } from "react";
 import { AboutCard } from "@/components/AboutCard";
 import { AvatarSeat } from "@/components/AvatarSeat";
 import { Campfire } from "@/components/Campfire";
@@ -8,7 +8,7 @@ import { TopControls } from "@/components/TopControls";
 import { UserTurnSheet } from "@/components/UserTurnSheet";
 import { useRecitationLoop } from "@/hooks/useRecitationLoop";
 import { CIRCLE, totalPages } from "@/data/halaqa";
-import { loadPrefs, savePrefs } from "@/lib/prefs";
+
 import { useEffect, useState } from "react";
 
 type TabKey = "halaqa" | "adhkar" | "prayer" | "tasbih" | "about";

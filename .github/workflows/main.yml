@@ -13,8 +13,20 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm install
+      - run: npm install -D @capacitor/assets
+      - run: |
+          node -e '
+            const fs = require("fs");
+            let css = fs.readFileSync("src/index.css", "utf8");
+            css += "\nbody { padding-top: max(env(safe-area-inset-top), 28px); padding-bottom: max(env(safe-area-inset-bottom), 16px); }\n";
+            fs.writeFileSync("src/index.css", css);
+            let strings = fs.readFileSync("android/app/src/main/res/values/strings.xml", "utf8");
+            strings = strings.replace(/Hawliya/g, "حوليّة");
+            fs.writeFileSync("android/app/src/main/res/values/strings.xml", strings);
+          '
       - run: npm run build
       - run: npx cap sync android
+      - run: mkdir -p assets && cp public/icon.svg assets/icon.svg && npx capacitor-assets generate --android --iconBackgroundColor '#022c22'
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:

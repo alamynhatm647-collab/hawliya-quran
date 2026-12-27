@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Sparkles, ChevronDown, Check } from 'lucide-react';
-import { SURAHS } from '@/data/halaga';
+import { SURAHS } from '#/data/halaga';
 
 type Props = {
   surahId: number;

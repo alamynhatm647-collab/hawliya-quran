@@ -1,16 +1,16 @@
-﻿import type { Participant, SurahInfo } from '../types';
+import type { Participant, SurahInfo } from '../types';
 
 export const SHEIKHS: Participant[] = [
   { id: 'alafasy', name: 'مشاري راشد العفاسي', short: 'العفاسي', isUser: false, edition: 'ar.alafasy', hue: '#10b981' },
   { id: 'husary', name: 'محمود خليل الحصري', short: 'الحصري', isUser: false, edition: 'ar.husary', hue: '#f59e0b' },
   { id: 'minshawi', name: 'محمد صديق المنشاوي', short: 'المنشاوي', isUser: false, edition: 'ar.minshawi', hue: '#3b82f6' },
-  { id: 'abdulbasit', name: 'عبد الباسط عبد الصمد', short: 'عبد الباسط', isUser: false, edition: 'ar.abdulbasitmurattal', hue: '#8b5cf6' },
+  { id: 'abdulbasit', name: 'عبد الباسط عبد الصمد', short: 'عبد الباسط', isUser: false, edition: 'ar.abdulsamad', hue: '#8b5cf6' },
   { id: 'muaiqly', name: 'ماهر المعيقلي', short: 'المعيقلي', isUser: false, edition: 'ar.mahermuaiqly', hue: '#ec4899' },
   { id: 'shatri', name: 'أبو بكر الشاطري', short: 'الشاطري', isUser: false, edition: 'ar.shaatree', hue: '#14b8a6' },
-  { id: 'sudais', name: 'عبد الرحمن السديس', short: 'السديس', isUser: false, edition: 'ar.abdurrahmaansudais', hue: '#f97316' },
+  { id: 'sudais', name: 'سعود الشريم', short: 'الشريم', isUser: false, edition: 'ar.saoodshuraym', hue: '#f97316' },
 ];
 
-export const USER_PARTICIPANT: Participant = { id: 'user', name: 'أنت', short: 'أنت', isUser: true, edition: 'user', hue: '#fbbf24' };
+export const USER_PARTICIPANT: Participant = { id: 'user', name: 'أنت', short: 'أنت', isUser: true, edition: 'user', hue: '#eab308' };
 
 export const CIRCLE: Participant[] = [SHEIKHS[0], SHEIKHS[1], SHEIKHS[2], USER_PARTICIPANT, SHEIKHS[3], SHEIKHS[4], SHEIKHS[5], SHEIKHS[6]];
 
@@ -23,27 +23,19 @@ const PAGES: [number, number][] = [
   [520,523],[523,525],[526,528],[528,531],[531,534],[534,537],[537,541],[542,545],[545,548],[549,551],
   [551,552],[553,554],[554,555],[556,557],[558,559],[560,561],[562,564],[564,566],[566,568],[568,570],
   [570,571],[572,573],[574,575],[575,577],[577,578],[578,580],[580,581],[582,583],[583,584],[585,585],
-  [586,586],[587,587],[587,589],[589,589],[590,590],[591,591],[591,592],[592,592],[593,594],[594,594],
+  [586,586],[587,587],[587,589],[589,590],[590,590],[591,591],[591,592],[592,592],[593,594],[594,594],
   [595,595],[595,596],[596,596],[596,596],[597,597],[597,597],[598,598],[598,599],[599,599],[599,600],
-  [600,600],[600,600],[601,601],[601,601],[601,601],[602,602],[602,602],[602,602],[603,603],[603,603],
-  [603,603],[604,604],[604,604],[604,604],
+  [600,600],[600,601],[601,601],[601,601],[601,601],[602,602],[602,602],[602,602],[603,603],[603,603],
+  [603,603],[604,604],[604,604],[604,604]
 ];
 
 const NAMES = "الفاتحة,البقرة,آل عمران,النساء,المائدة,الأنعام,الأعراف,الأنفال,التوبة,يونس,هود,يوسف,الرعد,إبراهيم,الحجر,النحل,الإسراء,الكهف,مريم,طه,الأنبياء,الحج,المؤمنون,النور,الفرقان,الشعراء,النمل,القصص,العنكبوت,الروم,لقمان,السجدة,الأحزاب,سبأ,فاطر,يس,الصافات,ص,الزمر,غافر,فصلت,الشورى,الزخرف,الدخان,الجاثية,الأحقاف,محمد,الفتح,الحجرات,ق,الذاريات,الطور,النجم,القمر,الرحمن,الواقعة,الحديد,المجادلة,الحشر,الممتحنة,الصف,الجمعة,المنافقون,التغابن,الطلاق,التحريم,الملك,القلم,الحاقة,المعارج,نوح,الجن,المزمل,المدثر,القيامة,الإنسان,المرسلات,النبأ,النازعات,عبس,التكوير,الانفطار,المطففين,الانشقاق,البروج,الطارق,الأعلى,الغاشية,الفجر,البلد,الشمس,الليل,الضحى,الشرح,التين,العلق,القدر,البينة,الزلزلة,العاديات,القارعة,التكاثر,العصر,الهمزة,الفيل,قريش,الماعون,الكوثر,الكافرون,النصر,المسد,الإخلاص,الفلق,الناس".split(",");
 
-export const SURAHS: SurahInfo[] = PAGES.map(([startPage], i) => ({
+export const SURAHS: SurahInfo[] = PAGES.map(([startPage, endPage], i) => ({
   id: i + 1,
   name: NAMES[i],
   englishName: "Surah " + (i + 1),
   startPage,
+  endPage,
   ayahCount: 10,
 }));
-
-export function surahEndPage(surah: SurahInfo): number {
-  const idx = surah.id - 1;
-  return PAGES[idx] ? PAGES[idx][1] : surah.startPage;
-}
-
-export function totalPages(surah: SurahInfo): number {
-  return surahEndPage(surah) - surah.startPage + 1;
-}

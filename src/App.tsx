@@ -8,7 +8,7 @@ import { TopControls } from "@/components/TopControls";
 import { UserTurnSheet } from "@/components/UserTurnSheet";
 import { useRecitationLoop } from "@/hooks/useRecitationLoop";
 import { CIRCLE, totalPages } from "@/data/halaqa"; 
-import { Sun, Moon, Play, Square, Sparkles, BookOpen, Clock, Heart, Flame, User, RotateCcw } from "lucide-react";
+import { Sun, Moon, Play,Pause, Square, Sparkles, BookOpen, Clock, Heart, Flame, User, RotateCcw } from "lucide-react";
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem("hawliya_prefs") || "{}"); } catch { return {}; } };
 const savePrefs = (v: any) => { try { localStorage.setItem("hawliya_prefs", JSON.stringify(v)); } catch {} };
 type TabKey = "halaqa" | "adhkar" | "prayer" | "tasbih" | "about";
@@ -85,7 +85,7 @@ useEffect(() => {
             }
           } catch {}
         },
-        () => setCityName("الضعين"),
+        () => setCityName("مدينتك"),
         { timeout: 6000 }
       );
     } catch {}

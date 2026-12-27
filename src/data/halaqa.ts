@@ -1,13 +1,13 @@
 import type { Participant, SurahInfo } from '../types';
 
 export const SHEIKHS: Participant[] = [
-  { id: 'alafasy', name: 'مشاري راشد العفاسي', short: 'العفاسي', isUser: false, edition: 'ar.alafasy', hue: '#10b981' },
+ { id: 'alafasy', name: 'مشاري راشد العفاسي', short: 'العفاسي', isUser: false, edition: 'ar.alafasy', hue: '#10b981' },
   { id: 'husary', name: 'محمود خليل الحصري', short: 'الحصري', isUser: false, edition: 'ar.husary', hue: '#f59e0b' },
   { id: 'minshawi', name: 'محمد صديق المنشاوي', short: 'المنشاوي', isUser: false, edition: 'ar.minshawi', hue: '#3b82f6' },
-  { id: 'abdulbasit', name: 'عبد الباسط عبد الصمد', short: 'عبد الباسط', isUser: false, edition: 'ar.abdulsamad', hue: '#8b5cf6' },
+  { id: 'abdulbasit', name: 'عبد الباسط (مرتل)', short: 'عبد الباسط', isUser: false, edition: 'ar.abdulbasitmurattal', hue: '#8b5cf6' },
   { id: 'muaiqly', name: 'ماهر المعيقلي', short: 'المعيقلي', isUser: false, edition: 'ar.mahermuaiqly', hue: '#ec4899' },
   { id: 'shatri', name: 'أبو بكر الشاطري', short: 'الشاطري', isUser: false, edition: 'ar.shaatree', hue: '#14b8a6' },
-  { id: 'sudais', name: 'سعود الشريم', short: 'الشريم', isUser: false, edition: 'ar.saoodshuraym', hue: '#f97316' },
+  { id: 'hudhaify', name: 'علي الحذيفي', short: 'الحذيفي', isUser: false, edition: 'ar.hudhaify', hue: '#f97316' },
 ];
 
 export const USER_PARTICIPANT: Participant = { id: 'user', name: 'أنت', short: 'أنت', isUser: true, edition: 'user', hue: '#eab308' };

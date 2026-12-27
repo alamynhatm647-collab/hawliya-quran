@@ -65,9 +65,13 @@ const [tIdx, setTIdx] = useState(0);
         const ptData = await ptRes.json();
         const t = ptData?.data?.timings;
         if (t) {
-          const fmt = (s: string) => {
+          
+          
+const fmt = (s: string) => {
             const [h, m] = s.split(":").map(Number);
-            return ${String(h % 12 || 12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${h >= 12 ? "م" : "ص"};
+            const h12 = String(h % 12 || 12).padStart(2, "0");
+            const m2 = String(m).padStart(2, "0");
+            return h12 + ":" + m2 + (h >= 12 ? " م" : " ص");
           };
           setPrayers([
             { name: "الفجر (الصباح)", time: fmt(t.Fajr), on: false },

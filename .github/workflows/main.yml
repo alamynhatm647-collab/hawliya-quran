@@ -14,8 +14,6 @@ jobs:
           java-version: 21
       - run: npm install
       - run: npm install -D @capacitor/assets
-      - run: printf "\nbody{padding-top:28px;padding-bottom:28px;}nav,footer{padding-bottom:18px!important;}select{background:#14110c!important;color:#fde68a!important;border:1.5px solid #f59e0b!important;border-radius:14px!important;padding:12px!important;}option{background:#14110c!important;color:#fef3c7!important;}\n" >> src/index.css
-      - run: sed -i 's/Hawliya/حوليّة/g' android/app/src/main/res/values/strings.xml
       - run: npm run build
       - run: npx cap sync android
       - run: mkdir -p assets && cp public/icon.svg assets/icon.svg && npx capacitor-assets generate --android --iconBackgroundColor '#022c22'

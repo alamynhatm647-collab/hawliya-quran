@@ -47,8 +47,8 @@ export default function App() {
   const [hafiz, setHafiz] = useState(() => loadPrefs().hafizMode ?? false);
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [tasbih, setTasbih] = useState(0);
-  const [tIdx, setTIdx] = useState(0);const [cityName, s;tCityName] = useState("حسب موقعك");
-  const [prayers, setPrayers] = useState(PRAYERS);
+const [tIdx, setTIdx] = useState(0);
+  const [cityName, setCityName] = useState("حسب موقعك");  const [prayers, setPrayers] = useState(PRAYERS);
 
   useEffect(() => {
     if (!navigator.geolocation) return;

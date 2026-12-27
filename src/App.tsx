@@ -14,9 +14,18 @@ import { useEffect, useState } from "react";
 type TabKey = "halaqa" | "adhkar" | "prayer" | "tasbih" | "about";
 
 const ADHKAR = [
-  { id: 1, cat: "أذكار الصباح", text: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لاَ إِلَهَ إِلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ.", n: 1 },
-  { id: 2, cat: "الصبح والمساء", text: "بِسْمِ اللَّهِ الَّذِي لاَ يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الأَرْضِ وَلاَ فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ.", n: 3 },
-  { id: 3, cat: "بعد الصلاة", text: "أَسْتَغْفِرُ اللَّهَ (ثَلاَثًا) اللَّهُمَّ أَنْتَ السَّلاَمُ وَمِنْكَ السَّلاَمُ، تَبَارَكْتَ يَا ذَا الْجَلاَلِ وَالإِكْرَامِ.", n: 1 },
+  { id: 1, cat: "أذكار الصباح", text: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ.", n: 1 },
+  { id: 2, cat: "أذكار المساء", text: "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ.", n: 1 },
+  { id: 3, cat: "الصبح والمساء", text: "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ.", n: 3 },
+  { id: 4, cat: "سيد الاستغفار", text: "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.", n: 1 },
+  { id: 5, cat: "الصبح والمساء", text: "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا.", n: 3 },
+  { id: 6, cat: "الصبح والمساء", text: "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.", n: 7 },
+  { id: 7, cat: "الصبح والمساء", text: "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ أَصْلِحْ لِي شَأْنِي كُلَّهُ وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.", n: 1 },
+  { id: 8, cat: "الصلاة على النبي ﷺ", text: "اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ.", n: 10 },
+  { id: 9, cat: "بعد الصلاة", text: "أَسْتَغْفِرُ اللَّهَ (ثَلَاثًا) اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ.", n: 1 },
+  { id: 10, cat: "بعد الصلاة", text: "سُبْحَانَ اللَّهِ (33)، وَالْحَمْدُ لِلَّهِ (33)، وَاللَّهُ أَكْبَرُ (33)، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ.", n: 1 },
+  { id: 11, cat: "أذكار النوم", text: "بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا.", n: 1 },
+  { id: 12, cat: "الباقيات الصالحات", text: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ.", n: 100 }
 ];
 
 const PRAYERS = [
@@ -38,7 +47,40 @@ export default function App() {
   const [hafiz, setHafiz] = useState(() => loadPrefs().hafizMode ?? false);
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [tasbih, setTasbih] = useState(0);
-  const [tIdx, setTIdx] = useState(0);
+  const [tIdx, setTIdx] = useState(0);const [cityName, s;tCityName] = useState("حسب موقعك");
+  const [prayers, setPrayers] = useState(PRAYERS);
+
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const { latitude, longitude } = pos.coords;
+        const u1 = "http" + "s://nominatim.openstreetmap.org/reverse?format=json&lat=" + latitude + "&lon=" + longitude + "&accept-language=ar";
+        const geoRes = await fetch(u1);
+        const geoData = await geoRes.json();
+        setCityName(geoData?.address?.city || geoData?.address?.town || geoData?.address?.state || "موقعك");
+
+        const u2 = ["https", "://api.", "aladhan.", "com/v1/timings?latitude="].join("") + latitude + "&longitude=" + longitude + "&method=3";
+        const ptRes = await fetch(u2);
+        const ptData = await ptRes.json();
+        const t = ptData?.data?.timings;
+        if (t) {
+          const fmt = (s: string) => {
+            const [h, m] = s.split(":").map(Number);
+            return ${String(h % 12 || 12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${h >= 12 ? "م" : "ص"};
+          };
+          setPrayers([
+            { name: "الفجر (الصباح)", time: fmt(t.Fajr), on: false },
+            { name: "الشروق", time: fmt(t.Sunrise), on: false },
+            { name: "الظهر", time: fmt(t.Dhuhr), on: false },
+            { name: "العصر", time: fmt(t.Asr), on: false },
+            { name: "المغرب", time: fmt(t.Maghrib), on: false },
+            { name: "العشاء", time: fmt(t.Isha), on: true }
+          ]);
+        }
+      } catch {}
+    }, () => setCityName("الضعين"));
+  }, []);
 
   useEffect(() => { savePrefs({ surahId, hafizMode: hafiz }); }, [surahId, hafiz]);
   const { setHafizMode } = loop;
@@ -111,8 +153,8 @@ export default function App() {
 
       {tab === "prayer" && (
         <div className="relative z-10 mx-auto w-full max-w-md flex-1 overflow-y-auto px-4 pt-4 space-y-2.5">
-          <h2 className="font-quran text-2xl font-bold text-amber-500 text-center">مواقيت الصلاة (الضعين)</h2>
-          {PRAYERS.map((pr) => (
+         <h2 className="font-quran text-2xl font-bold text-amber-500 text-center">مواقيت الصلاة ({cityName})</h2>
+          {prayers.map((pr) => (
             <div key={pr.name} className={"flex justify-between rounded-2xl border px-5 py-3.5 " + (pr.on ? "border-amber-500 bg-amber-500/15" : light ? "border-amber-200 bg-white" : "border-amber-500/20 bg-stone-900/80")}>
               <span className="font-bold">{pr.name}</span><span className="text-amber-500 font-semibold">{pr.time}</span>
             </div>

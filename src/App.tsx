@@ -8,9 +8,8 @@ import { TopControls } from "@/components/TopControls";
 import { UserTurnSheet } from "@/components/UserTurnSheet";
 import { useRecitationLoop } from "@/hooks/useRecitationLoop";
 import { CIRCLE, totalPages } from "@/data/halaqa";
-
-import { useEffect, useState } from "react";
-
+const loadPrefs = () => { try { return JSON.parse(localStorage.getItem("hawliya_prefs") || "{}"); } catch { return {}; } };
+const savePrefs = (v: any) => { try { localStorage.setItem("hawliya_prefs", JSON.stringify(v)); } catch {} };
 type TabKey = "halaqa" | "adhkar" | "prayer" | "tasbih" | "about";
 
 const ADHKAR = [

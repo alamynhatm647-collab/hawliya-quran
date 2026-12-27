@@ -137,12 +137,34 @@ useEffect(() => {
             {loop.state === "paused" && <button onClick={loop.resume} className="flex items-center gap-1 rounded-full bg-amber-500 px-4 py-1.5 text-xs font-bold text-stone-950"><Play className="h-4 w-4" /> استئناف</button>}
             {loop.state !== "idle" && <button onClick={loop.restart} className="flex items-center gap-1 rounded-full border border-red-400/40 bg-red-950/80 px-4 py-1.5 text-xs font-bold text-red-200"><Square className="h-3.5 w-3.5" /> إيقاف الحلقة</button>}
           </footer>
-          {loop.pageContent && loop.state !== "idle" && !isUser && (
-<div className="relative z-20 mx-auto mt-1 max-h-36 w-[92%] max-w-lg overflow-y-auto rounded-2xl border border-amber-500/30 bg-stone-900/90 p-3 text-center text-amber-50 shadow-lg">
-<div className="mb-1 flex justify-between text-[11px] font-bold text-amber-500"><span>سورة {loop.surah.name}</span><span>صفحة {loop.pageInSurah}</span></div>              <div className="mb-1 flex justify-between text-[11px] font-bold text-amber-500"><span>سورة {loop.surah.name}</span><span>صفحة {loop.pageInSurah}</span></div>
-<p className="font-quran text-base leading-loose">{loop.pageContent.ayahs.map((a) => a.text + " (" + a.numberInSurah + ") ").join("")}</p>            </div>
-          )}
-        </>
+       {loop.pageContent && loop.state !== "idle" && !isUser && (
+              <div className="relative z-20 mx-auto mt-1 w-[94%] max-w-lg rounded-2xl border border-amber-500/30 bg-stone-950/90 px-4 py-3 shadow-xl">
+                <div className="mb-2 flex items-center justify-between border-b border-amber-500/20 pb-2 text-xs font-bold text-amber-400">
+                  <button
+                    type="button"
+                    disabled={loop.pageIdx <= 0}
+                    onClick={() => (loop as any).goToPage ? (loop as any).goToPage(loop.pageIdx - 1) : (loop as any).prevPage?.()}
+                    className="rounded-lg border border-amber-500/40 bg-emerald-950/70 px-2.5 py-1 text-amber-200 disabled:opacity-30"
+                  >
+                    ◀ السابقة
+                  </button>
+                  <span>{loop.surah?.name} • صفحة {loop.pageIdx + 1} من {totalPages(loop.surah)}</span>
+                  <button
+                    type="button"
+                    disabled={loop.pageIdx + 1 >= totalPages(loop.surah)}
+                    onClick={() => (loop as any).goToPage ? (loop as any).goToPage(loop.pageIdx + 1) : (loop as any).nextPage?.()}
+                    className="rounded-lg border border-amber-500/40 bg-emerald-950/70 px-2.5 py-1 text-amber-200 disabled:opacity-30"
+                  >
+                    التالية ▶
+                  </button>
+                </div>
+                <div className="max-h-48 overflow-y-auto pl-1">
+                  <p className="font-quran text-lg leading-loose text-amber-50">
+                    {loop.pageContent.ayahs.map((a: any) => a.text + " ﴿" + a.numberInSurah + "﴾ ").join("")}
+                  </p>
+                </div>
+              </div>
+            )}
       )}
 
       {tab === "adhkar" && (

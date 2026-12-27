@@ -40,3 +40,26 @@
 .mushaf-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
+body {
+  padding-top: max(env(safe-area-inset-top), 28px);
+  padding-bottom: max(env(safe-area-inset-bottom), 28px);
+}
+
+nav, footer, [class*="fixed bottom-0"] {
+  padding-bottom: max(env(safe-area-inset-bottom), 18px) !important;
+}
+
+select {
+  background-color: #14110c !important;
+  color: #fde68a !important;
+  border: 1.5px solid rgba(245, 158, 11, 0.55) !important;
+  border-radius: 14px !important;
+  padding: 12px 16px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
+option {
+  background-color: #14110c !important;
+  color: #fef3c7 !important;
+}

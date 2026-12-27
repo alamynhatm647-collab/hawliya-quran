@@ -39,3 +39,6 @@ export const SURAHS: SurahInfo[] = PAGES.map(([startPage, endPage], i) => ({
   endPage,
   ayahCount: 10,
 }));
+
+export const surahEndPage = (s: SurahInfo) => (s as any).endPage || s.startPage;
+export const totalPages = (s: SurahInfo) => Math.max(1, surahEndPage(s) - s.startPage + 1);

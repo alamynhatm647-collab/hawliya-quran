@@ -165,7 +165,8 @@ useEffect(() => {
                 </div>
               </div>
             )}
-        </>)
+    </>
+         )}
       {tab === "adhkar" && (
         <div className="relative z-10 mx-auto w-full max-w-lg flex-1 overflow-y-auto px-4 pt-4 space-y-3">
           <h2 className="font-quran text-2xl font-bold text-amber-500 text-center">أذكار الصباح والمساء</h2>

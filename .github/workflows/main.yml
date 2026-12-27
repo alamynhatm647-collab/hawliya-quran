@@ -15,15 +15,127 @@ jobs:
       - run: npm install
       - run: npm install -D @capacitor/assets
       - run: |
-          node -e '
-            const fs = require("fs");
-            let css = fs.readFileSync("src/index.css", "utf8");
-            css += "\nbody { padding-top: max(env(safe-area-inset-top), 28px); padding-bottom: max(env(safe-area-inset-bottom), 16px); }\n";
-            fs.writeFileSync("src/index.css", css);
-            let strings = fs.readFileSync("android/app/src/main/res/values/strings.xml", "utf8");
-            strings = strings.replace(/Hawliya/g, "حوليّة");
-            fs.writeFileSync("android/app/src/main/res/values/strings.xml", strings);
-          '
+          cat << 'EOF' > update-app.cjs
+          const fs = require("fs");
+          const path = require("path");
+
+          let css = fs.readFileSync("src/index.css", "utf8");
+          css += "\nbody { padding-top: max(env(safe-area-inset-top), 28px); padding-bottom: max(env(safe-area-inset-bottom), 28px); }\nnav, footer, [class*='fixed bottom-0'] { padding-bottom: max(env(safe-area-inset-bottom), 18px) !important; }\n";
+          fs.writeFileSync("src/index.css", css);
+
+          let strings = fs.readFileSync("android/app/src/main/res/values/strings.xml", "utf8");
+          strings = strings.replace(/Hawliya/g, "حوليّة");
+          fs.writeFileSync("android/app/src/main/res/values/strings.xml", strings);
+
+          let manifest = fs.readFileSync("android/app/src/main/AndroidManifest.xml", "utf8");
+          if (!manifest.includes("ACCESS_FINE_LOCATION")) {
+            manifest = manifest.replace("<uses-permission android:name=\"android.permission.INTERNET\" />", "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />");
+            fs.writeFileSync("android/app/src/main/AndroidManifest.xml", manifest);
+          }
+
+          function walk(dir) {
+            for (const f of fs.readdirSync(dir)) {
+              const p = path.join(dir, f);
+              if (fs.statSync(p).isDirectory()) walk(p);
+              else if (p.endsWith(".tsx") || p.endsWith(".ts")) {
+                let code = fs.readFileSync(p, "utf8");
+                let changed = false;
+
+                if (code.includes("مواقيت الصلاة (الضعين)")) {
+                  code = code.replace("مواقيت الصلاة (الضعين)", "مواقيت الصلاة ({cityName})");
+                  code = code.replace(
+                    /export default function (\w+)\(/,
+                    export default function $1(
+                  );
+                  const hookCode = `
+            const [cityName, setCityName] = React.useState("حسب موقعك");
+            const [dynamicPrayers, setDynamicPrayers] = React.useState<any[] | null>(null);
+            React.useEffect(() => {
+              if (!navigator.geolocation) return;
+              navigator.geolocation.getCurrentPosition(async (pos) => {
+                try {
+                  const { latitude, longitude } = pos.coords;
+                  const geoRes = await fetch(\`https://openstreetmap.org{latitude}&lon=\${longitude}&accept-language=ar\`);
+                  const geoData = await geoRes.json();
+                  const city = geoData?.address?.city || geoData?.address?.town || geoData?.address?.state || "موقعك الحالي";
+                  setCityName(city);
+                  const ptRes = await fetch(\`https://aladhan.com{latitude}&longitude=\${longitude}&method=3\`);
+                  const ptData = await ptRes.json();
+                  const t = ptData?.data?.timings;
+                  if (t) {
+                    const fmt = (s: string) => {
+                      const [h, m] = s.split(":").map(Number);
+                      const suf = h >= 12 ? "م" : "ص";
+                      const h12 = h % 12 || 12;
+                      return \`\${String(h12).padStart(2, "0")}:\${String(m).padStart(2, "0")} \${suf}\`;
+                    };
+                    setDynamicPrayers([
+                      { name: "الفجر (الصباح)", time: fmt(t.Fajr) },
+                      { name: "الشروق", time: fmt(t.Sunrise) },
+                      { name: "الظهر", time: fmt(t.Dhuhr) },
+                      { name: "العصر", time: fmt(t.Asr) },
+                      { name: "المغرب", time: fmt(t.Maghrib) },
+                      { name: "العشاء", time: fmt(t.Isha) }
+                    ]);
+                  }
+                } catch {}
+              }, () => setCityName("الضعين"));
+            }, []);
+                  `;
+                  code = code.replace(/(function\s+\w+\([^)]*\)\s*\{)/, "$1\n" + hookCode);
+                  code = code.replace(/PRAYER_TIMES\.map/g, "(dynamicPrayers || PRAYER_TIMES).map");
+                  code = code.replace(/prayers\.map/g, "(dynamicPrayers || prayers).map");
+                  changed = true;
+                }
+
+                if (code.includes("أذكار الصباح والمساء") && code.includes("أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ")) {
+                  const extraAzkar = `,
+            { category: "أذكار الصباح", text: "اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ.", count: 1 },
+            { category: "أذكار المساء", text: "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", count: 1 },
+            { category: "سيد الاستغفار", text: "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.", count: 1 },
+            { category: "الصبح والمساء", text: "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا.", count: 3 },
+            { category: "الصبح والمساء", text: "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.", count: 7 },
+            { category: "بعد الصلاة", text: "سُبْحَانَ اللَّهِ (33)، وَالْحَمْدُ لِلَّهِ (33)، وَاللَّهُ أَكْبَرُ (33)، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ.", count: 1 },
+            { category: "أذكار النوم", text: "بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا.", count: 1 },
+            { category: "الباقيات الصالحات", text: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ.", count: 100 }`;
+                  code = code.replace(/(تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ\.\s*["'`][^}]*\})/, "$1" + extraAzkar);
+                  changed = true;
+                }
+
+                if (code.includes("<select")) {
+                  code = code.replace(
+                    /<select([^>]*)value=\{([^}]+)\}([^>]*)onChange=\{([^}]+)\}([^>]*)>([\s\S]*?)<\/select>/g,
+                    (match, a1, valExpr, a2, onChangeExpr, a3, optionsBlock) => {
+                      const customSelect = `
+          <div className="relative w-full">
+            <select${a1}value={${valExpr}}${a2}onChange={${onChangeExpr}}${a3}
+              style={{
+                backgroundColor: "#14110c",
+                color: "#fde68a",
+                border: "1.5px solid rgba(245, 158, 11, 0.55)",
+                borderRadius: "14px",
+                padding: "12px 16px",
+                fontWeight: "bold",
+                fontSize: "16px",
+                width: "100%",
+                boxShadow: "0 4px 16px rgba(0,0,0,0.45)"
+              }}>
+              ${optionsBlock.replace(/<option/g, '<option style={{ backgroundColor: "#14110c", color: "#fef3c7", padding: "10px" }}')}
+            </select>
+          </div>`;
+                      return customSelect;
+                    }
+                  );
+                  changed = true;
+                }
+
+                if (changed) fs.writeFileSync(p, code);
+              }
+            }
+          }
+          walk("src");
+          EOF
+          node update-app.cjs
       - run: npm run build
       - run: npx cap sync android
       - run: mkdir -p assets && cp public/icon.svg assets/icon.svg && npx capacitor-assets generate --android --iconBackgroundColor '#022c22'

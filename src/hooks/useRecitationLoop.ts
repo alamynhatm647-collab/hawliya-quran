@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CIRCLE, SHEIKHS, SURAHS, surahEndPage } from '@/data/halaqa';
-import { audioUrl, fetchPage, preloadAudio } from '@/lib/quranApi';
-import type { PageContent, Participant } from '@/types';
+import { CIRCLE, SURAHS } from '../data/halaga';
+import { audioUrl, fetchPage, preloadAudio } from '../lib/quranApi';
+import type { PageContent, Participant } from '../types';
 
 export type SessionState = 'idle' | 'loading' | 'reciting' | 'user-turn' | 'paused' | 'finished';
 
@@ -9,17 +9,17 @@ export function useRecitationLoop() {
   const [state, setState] = useState<SessionState>('idle');
   const [surahId, setSurahId] = useState<number>(() => SURAHS[0].id);
   const [hafizMode, setHafizMode] = useState<boolean>(false);
-  const [turnIndex, setTurnIndex] = useState(0); // 0..6 sheikhs, 7 = user
-  const [page, setPage] = useState(1);
+  const [turnIndex, setTurnIndex] = useState<number>(0);
   const [pageContent, setPageContent] = useState<PageContent | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ayahIndex, setAyahIndex] = useState<number>(0);
+  const [progress, setProgress] = useState<{ current: number; duration: number }>({ current: 0, duration: 0 });
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const cancelledRef = useRef(false);
+  const cancelledRef = useRef<boolean>(false);
 
   const surah = SURAHS.find((s) => s.id === surahId) ?? SURAHS[0];
-  const currentPage = Math.min(Math.max(page, surah.startPage), surahEndPage(surah));
-  const currentParticipant: Participant = CIRCLE[turnIndex];
+  const currentParticipant: Participant = CIRCLE[turnIndex] ?? CIRCLE[0];
 
   const stopAudio = useCallback(() => {
     if (audioRef.current) {
@@ -27,196 +27,165 @@ export function useRecitationLoop() {
       audioRef.current.src = '';
       audioRef.current = null;
     }
+    setProgress({ current: 0, duration: 0 });
   }, []);
 
-  const beginPage = useCallback(
-    async (pageIndex: number, startIdx?: number) => {
-      cancelledRef.current = false;
-      setState('loading');
-      setError(null);
-      setPageContent(null);
-      stopAudio();
+  const playFrom = useCallback(async (startSheikhIdx: number, startAyah = 0) => {
+    cancelledRef.current = false;
+    stopAudio();
+    setError(null);
+    setState('loading');
+    setTurnIndex(startSheikhIdx);
 
-      try {
-const content = await fetchPage(surah.id, surah.startPage, pageIndex);        if (cancelledRef.current) return;
-        const target = startIdx ?? 0;
-        setPageContent(content);
-        setTurnIndex(target);
-        setState('reciting');
-        void playSheikh(target, content);
-      } catch {
-        if (!cancelledRef.current) {
-          setError('تعذّر تحميل صفحة المصحف. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.');
-          setState('paused');
-        }
+    try {
+      const content = await fetchPage(surah.id);
+      if (cancelledRef.current) return;
+      setPageContent(content);
+
+      const ayahs = content.ayahs || [];
+      if (!ayahs.length) {
+        setState('finished');
+        return;
       }
-    },
-    // playSheikh defined below; referenced via ref to keep this stable
-    [stopAudio, surah.id, surah.startPage]
-  );
 
-  const playSheikhRef = useRef<(index: number, content: PageContent) => Promise<void>>(async () => {});
+      const safeStart = Math.max(0, Math.min(startAyah, ayahs.length - 1));
+      let tIdx = startSheikhIdx;
 
-  const playSheikh = useCallback(
-    async (index: number, content: PageContent) => {
-      const sheikh = SHEIKHS[index];
-      if (!sheikh) return;
+      for (let i = safeStart; i < ayahs.length; i++) {
+        if (cancelledRef.current) return;
+        setAyahIndex(i);
+        const participant = CIRCLE[tIdx] ?? CIRCLE[0];
+        setTurnIndex(tIdx);
 
-      stopAudio();
-      const audio = new Audio();
-      audioRef.current = audio;
-
-      const playSequentially = async (i: number) => {
-        if (cancelledRef.current || i >= content.ayahs.length) return;
-        const ayah = content.ayahs[i];
-audio.src = audioUrl(sheikh.edition, ayah.number);        audio.onended = () => {
+        if (participant.isUser) {
+          setState('user-turn');
+          await new Promise<void>((resolve) => {
+            (window as any).__hawliyaNextTurn = () => resolve();
+          });
           if (cancelledRef.current) return;
-          if (i + 1 < content.ayahs.length) {
-            void playSequentially(i + 1);
-          } else {
-            advanceTurnRef.current();
+        } else {
+          setState('reciting');
+          const url = audioUrl(participant.edition, ayahs[i].number, surah.id, ayahs[i].numberInSurah);
+          if (i + 1 < ayahs.length) {
+            const nextP = CIRCLE[(tIdx + 1) % CIRCLE.length];
+            if (!nextP.isUser) {
+              preloadAudio(audioUrl(nextP.edition, ayahs[i + 1].number, surah.id, ayahs[i + 1].numberInSurah));
+            }
           }
-        };
-        audio.onerror = () => {
+          await new Promise<void>((resolve) => {
+            const audio = new Audio(url);
+            audioRef.current = audio;
+            audio.ontimeupdate = () => {
+              setProgress({ current: audio.currentTime || 0, duration: audio.duration || 0 });
+            };
+            audio.onended = () => resolve();
+            audio.onerror = () => resolve();
+            audio.play().catch(() => resolve());
+          });
           if (cancelledRef.current) return;
-          setError('حدث خلل أثناء تشغيل التلاوة. أعد المحاولة من فضلك.');
-          setState('paused');
-        };
-        try {
-          await audio.play();
-        } catch {
-          if (!cancelledRef.current) {
-            setError('تعذّر تشغيل الصوت. اضغط متابعة للمحاولة مجددًا.');
-            setState('paused');
-          }
         }
-      };
-
-      void playSequentially(0);
-
-      // Preload the first ayah of the next sheikh's turn for a seamless handoff
-      const nextSheikh = SHEIKHS[(index + 1) % SHEIKHS.length];
-      if (nextSheikh && content.ayahs[0]) {
-        void preloadAudio(audioUrl(nextSheikh.edition, content.ayahs[0].number));
+        tIdx = (tIdx + 1) % CIRCLE.length;
       }
-    },
-    [stopAudio]
-  );
 
-  useEffect(() => {
-    playSheikhRef.current = playSheikh;
-  }, [playSheikh]);
-
-  const advanceTurn = useCallback(() => {
-    setTurnIndex((prev) => {
-      if (prev + 1 < SHEIKHS.length) {
-        const content = pageContent;
-        if (content) void playSheikhRef.current(prev + 1, content);
-        return prev + 1;
+      if (!cancelledRef.current) {
+        setState('finished');
       }
-      return prev + 1; // user's turn (index 7)
-    });
-    setTurnIndex((prev) => {
-      if (prev >= SHEIKHS.length) {
-        setState('user-turn');
-        stopAudio();
+    } catch (e: any) {
+      if (!cancelledRef.current) {
+        setError(e?.message || 'تعذر تحميل الآيات');
+        setState('idle');
       }
-      return prev;
-    });
-  }, [pageContent, stopAudio]);
-
-  const advanceTurnRef = useRef(advanceTurn);
-  useEffect(() => {
-    advanceTurnRef.current = advanceTurn;
-  }, [advanceTurn]);
-
-  const startSession = useCallback(
-(sId: number, startIdx?: number) => {       const s = SURAHS.find((x) => x.id === sId) ?? SURAHS[0];
-      setSurahId(s.id);
-      setPage(s.startPage);
-void beginPage(s.startPage, startIdx);       },
-    [beginPage]
-  );
-
-  const pause = useCallback(() => {
-    audioRef.current?.pause();
-    setState('paused');
-  }, []);
-
-  const resume = useCallback(() => {
-    if (error) {
-      setError(null);
-      void beginPage(currentPage);
-      return;
     }
-    setState('reciting');
-    void audioRef.current?.play().catch(() => {
-      setError('تعذّر تشغيل الصوت. أعد المحاولة من فضلك.');
-      setState('paused');
-    });
-  }, [beginPage, currentPage, error]);
+  }, [surah, stopAudio]);
 
-  const finishUserTurn = useCallback(() => {
-    const nextPage = currentPage + 1;
-    if (nextPage > surahEndPage(surah)) {
-      setState('finished');
-      return;
-    }
-    setPage(nextPage);
-    void beginPage(nextPage);
-  }, [beginPage, currentPage, surah]);
+  const start = useCallback((sheikhIdx = 0) => {
+    playFrom(sheikhIdx, ayahIndex);
+  }, [playFrom, ayahIndex]);
 
-  const restart = useCallback(() => {
+  const stop = useCallback(() => {
     cancelledRef.current = true;
     stopAudio();
     setState('idle');
-    setTurnIndex(0);
-    setPageContent(null);
-    setError(null);
+    setAyahIndex(0);
   }, [stopAudio]);
 
-  const changeSurah = useCallback(
-    (id: number) => {
-      cancelledRef.current = true;
-      stopAudio();
-      setSurahId(id);
-      setState('idle');
-      setTurnIndex(0);
-      setPageContent(null);
-      setError(null);
-    },
-    [stopAudio]
-  );
+  const pause = useCallback(() => {
+    if (audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+      setState('paused');
+    }
+  }, []);
+
+  const resume = useCallback(() => {
+    if (audioRef.current && audioRef.current.paused) {
+      audioRef.current.play().catch(() => {});
+      setState('reciting');
+    }
+  }, []);
+
+  const seekTo = useCallback((sec: number) => {
+    if (audioRef.current && Number.isFinite(sec)) {
+      audioRef.current.currentTime = Math.max(0, Math.min(sec, audioRef.current.duration || 0));
+      setProgress((p) => ({ ...p, current: audioRef.current?.currentTime || 0 }));
+    }
+  }, []);
+
+  const jumpToAyah = useCallback((idx: number) => {
+    const total = pageContent?.ayahs?.length || 1;
+    const clamped = Math.max(0, Math.min(idx, total - 1));
+    setAyahIndex(clamped);
+    if (state === 'reciting' || state === 'paused' || state === 'user-turn') {
+      playFrom(turnIndex, clamped);
+    }
+  }, [pageContent, state, turnIndex, playFrom]);
+
+  const completeUserTurn = useCallback(() => {
+    if (typeof (window as any).__hawliyaNextTurn === 'function') {
+      (window as any).__hawliyaNextTurn();
+      (window as any).__hawliyaNextTurn = null;
+    }
+  }, []);
+
+  const changeSurah = useCallback((newId: number) => {
+    cancelledRef.current = true;
+    stopAudio();
+    const s = SURAHS.find((x) => x.id === newId) ?? SURAHS[0];
+    setSurahId(s.id);
+    setAyahIndex(0);
+    setState('idle');
+    fetchPage(s.id).then((c) => setPageContent(c)).catch(() => {});
+  }, [stopAudio]);
+
+  useEffect(() => {
+    fetchPage(surahId).then((c) => setPageContent(c)).catch(() => {});
+  }, [surahId]);
 
   useEffect(() => () => {
     cancelledRef.current = true;
     stopAudio();
   }, [stopAudio]);
-const selectParticipant = useCallback((idx: number) => {
-    stopAudio();
-    setTurnIndex(idx);
-    setState('idle');
-    setTimeout(() => {
-      startSession(surahId, idx);
-    }, 50);
-  }, [stopAudio, startSession, surahId]);
+
   return {
     state,
     surah,
     surahId,
-    hafizMode,selectParticipant,
-    turnIndex,
-    currentParticipant,
-    currentPage,
-    pageInSurah: currentPage - surah.startPage + 1,
-    pageContent,
-    error,
+    setSurahId: changeSurah,
+    hafizMode,
     setHafizMode,
-    startSession,
+    turnIndex,
+    page: 1,
+    setPage: (_p: number) => {},
+    pageContent,
+    ayahIndex,
+    jumpToAyah,
+    progress,
+    seekTo,
+    currentParticipant,
+    error,
+    start,
+    stop,
     pause,
     resume,
-    finishUserTurn,
-    restart,
-    changeSurah,
+    completeUserTurn,
   };
 }

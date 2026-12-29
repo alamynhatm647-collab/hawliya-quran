@@ -1,39 +1,37 @@
-const SPARKS = [
-  { left: '46%', delay: '0s', duration: '2.1s' },
-  { left: '50%', delay: '0.7s', duration: '2.5s' },
-  { left: '54%', delay: '1.3s', duration: '2.2s' },
-  { left: '48%', delay: '1.8s', duration: '2.7s' },
+const LIGHT_MOTES = [
+  { left: '44%', delay: '0s', duration: '2.6s' },
+  { left: '50%', delay: '0.8s', duration: '3.1s' },
+  { left: '56%', delay: '1.5s', duration: '2.8s' },
 ];
 
 export function Campfire() {
   return (
-<div className="pointer-events-none relative flex h-24 w-24 items-center justify-center">
-  <div className="absolute -inset-10 rounded-full bg-amber-500/30 blur-2xl animate-pulse" />      {/* pulsing ambient light */}
-      <div className="absolute -inset-10 rounded-full bg-ember-500/30 blur-2xl animate-glow-pulse" />
-      {/* stone ring */}
-      <div className="absolute bottom-0 flex w-20 justify-between">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <span
-            key={i}
-            className="h-3 w-3.5 rounded-full bg-stone-500 shadow-[inset_0_1px_2px_rgba(255,255,255,0.4)]"
-            style={{ transform: `rotate(${i * 60}deg) translateY(-4px)` }}
-          />
-        ))}
+    <div className="pointer-events-none relative flex h-24 w-24 items-center justify-center">
+      {/* Soft golden halo */}
+      <div className="absolute -inset-8 rounded-full bg-amber-400/25 blur-2xl animate-pulse" />
+      <div className="absolute -inset-3 rounded-full bg-emerald-400/15 blur-xl" />
+
+      {/* Hanging ring */}
+      <div className="absolute top-1 h-3 w-3 rounded-full border-2 border-amber-400/80" />
+
+      {/* Lamp top cap */}
+      <div className="absolute top-3.5 h-2.5 w-8 rounded-t-full bg-gradient-to-b from-amber-300 to-amber-600 shadow-md" />
+
+      {/* Lamp glowing glass body */}
+      <div className="relative mt-2 flex h-12 w-10 items-center justify-center rounded-2xl border-2 border-amber-400/90 bg-gradient-to-b from-amber-200/40 via-amber-400/35 to-amber-600/40 shadow-[0_0_25px_rgba(251,191,36,0.65)] backdrop-blur-sm">
+        {/* Inner glowing wick */}
+        <div className="h-5 w-3 rounded-full bg-gradient-to-t from-amber-400 via-amber-100 to-white shadow-[0_0_16px_#fde68a] animate-pulse" />
       </div>
-      {/* logs */}
-      <div className="absolute bottom-1 h-1.5 w-14 rotate-[24deg] rounded-full bg-rug-800" />
-      <div className="absolute bottom-1 h-1.5 w-14 -rotate-[24deg] rounded-full bg-rug-700" />
-      {/* flames */}
-      <div className="absolute bottom-2 flex flex-col items-center">
-        <div className="h-10 w-6 rounded-[50%_50%_50%_50%/62%_62%_38%_38%] bg-gradient-to-t from-ember-600 via-ember-400 to-cream-200 animate-flame-flicker shadow-[0_0_22px_8px_rgba(245,158,11,0.55)]" />
-        <div className="-mt-7 h-6 w-3.5 rounded-[50%_50%_50%_50%/62%_62%_38%_38%] bg-gradient-to-t from-ember-500 to-cream-100 animate-flame-flicker" style={{ animationDelay: '0.35s' }} />
-      </div>
-      {/* sparks */}
-      {SPARKS.map((s, i) => (
+
+      {/* Lamp base */}
+      <div className="absolute bottom-2.5 h-2.5 w-9 rounded-b-full bg-gradient-to-t from-amber-700 to-amber-400 shadow-md" />
+
+      {/* Gentle rising light motes */}
+      {LIGHT_MOTES.map((m, i) => (
         <span
           key={i}
-          className="absolute bottom-8 h-1 w-1 rounded-full bg-ember-300 animate-spark-rise"
-          style={{ left: s.left, animationDelay: s.delay, animationDuration: s.duration }}
+          className="absolute bottom-10 h-1 w-1 rounded-full bg-amber-200/90 shadow-[0_0_6px_#fde68a] animate-bounce"
+          style={{ left: m.left, animationDelay: m.delay, animationDuration: m.duration }}
         />
       ))}
     </div>

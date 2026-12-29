@@ -200,7 +200,8 @@ const playFrom = async (shIdx: number, startA = 0) => {
           <div className="flex h-16 w-16 items-center justify-center rounded-full border border-amber-400/50 bg-amber-400/15 shadow-lg">
   <Lamp className="h-8 w-8 text-amber-400" />
 </div>
-                {CIRCLE..MAP((p, idx) => {                  const angle = (idx / CIRCLE.length) * 2 * Math.PI - Math.PI / 2;
+              {CIRCLE.map((p, idx) => {
+const angle = (idx / CIRCLE.length) * 2 * Math.PI - Math.PI / 2;
                   const x = Math.cos(angle) * 92;
                   const y = Math.sin(angle) * 92;
                   const active = loop.turnIndex === idx && loop.state !== 'idle';

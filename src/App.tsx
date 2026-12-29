@@ -4,7 +4,7 @@ import { Campfire } from './Campfire';
 import { NightSky } from './NightSky';
 import { UserTurnSheet } from './UserTurnSheet';
 import { useRecitationLoop } from './useRecitationLoop';
-import { CIRCLE, SURAHS } from './halaga';
+import {CIRCLE, SURAHS } from './data/halaga';
 import { Sun, Moon, Lamp, Trophy, Play, Pause, SkipForward, SkipBack, Download, CheckCircle2, Eye, EyeOff, Square, RotateCcw, BookOpen, Clock, Compass, Heart } from 'lucide-react';
 
 type Tab = 'halaga' | 'challenge' | 'adhkar' | 'prayer' | 'tasbih' | 'about';

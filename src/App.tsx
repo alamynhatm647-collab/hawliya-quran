@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
-import { AboutCard } from './components/AboutCard';
-import { Campfire } from './components/Campfire';
-import { NightSky } from './components/NightSky';
-import { UserTurnSheet } from './components/UserTurnSheet';
-import { useRecitationLoop } from './hooks/useRecitationLoop';
-import { CIRCLE, SURAHS } from './data/halaga';
+import { AboutCard } from './AboutCard';
+import { Campfire } from './Campfire';
+import { NightSky } from './NightSky';
+import { UserTurnSheet } from './UserTurnSheet';
+import { useRecitationLoop } from './useRecitationLoop';
+import { CIRCLE, SURAHS } from './halaga';
 import { Sun, Moon, Lamp, Trophy, Play, Pause, SkipForward, SkipBack, Download, CheckCircle2, Eye, EyeOff, Square, RotateCcw, BookOpen, Clock, Compass, Heart } from 'lucide-react';
 
 type Tab = 'halaga' | 'challenge' | 'adhkar' | 'prayer' | 'tasbih' | 'about';

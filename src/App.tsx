@@ -61,6 +61,7 @@ function fmtTime(sec: number) {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
   return m + ':' + (s < 10 ? '0' : '') + s;
+}
 export default function App() {
   const [tab, setTab] = useState<Tab>('halaga');
   const [light, setLight] = useState<boolean>(false);

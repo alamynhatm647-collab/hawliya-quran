@@ -1,11 +1,21 @@
-import { useState, useEffect, useMemo } from 'react';
-import { AboutCard } from './AboutCard';
-import { Campfire } from './Campfire';
-import { NightSky } from './NightSky';
-import { UserTurnSheet } from './UserTurnSheet';
-import { useRecitationLoop } from './useRecitationLoop';
-import {CIRCLE, SURAHS } from './data/halaga';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Sun, Moon, Lamp, Trophy, Play, Pause, SkipForward, SkipBack, Download, CheckCircle2, Eye, EyeOff, Square, RotateCcw, BookOpen, Clock, Compass, Heart } from 'lucide-react';
+
+const CIRCLE = [
+  { id: 'alzain', name: 'الشيخ الزين محمد أحمد', short: 'الزين', edition: 'ar.alzain', isUser: false },
+  { id: 'alafasy', name: 'مشاري العفاسي', short: 'العفاسي', edition: 'ar.alafasy', isUser: false },
+  { id: 'minshawi', name: 'محمد صديق المنشاوي', short: 'المنشاوي', edition: 'ar.minshawi', isUser: false },
+  { id: 'husary', name: 'محمود خليل الحصري', short: 'الحصري', edition: 'ar.husary', isUser: false },
+  { id: 'user', name: 'دورك في التلاوة', short: 'أنت', edition: '', isUser: true },
+];
+
+const SURAHS = [
+  { id: 1, name: 'الفاتحة' }, { id: 18, name: 'الكهف' }, { id: 36, name: 'يس' },
+  { id: 55, name: 'الرحمن' }, { id: 56, name: 'الواقعة' }, { id: 67, name: 'الملك' },
+  { id: 78, name: 'النبأ' }, { id: 87, name: 'الأعلى' }, { id: 93, name: 'الضحى' },
+  { id: 94, name: 'الشرح' }, { id: 97, name: 'القدر' }, { id: 112, name: 'الإخلاص' },
+  { id: 113, name: 'الفلق' }, { id: 114, name: 'الناس' },
+];
 
 type Tab = 'halaga' | 'challenge' | 'adhkar' | 'prayer' | 'tasbih' | 'about';
 
@@ -49,10 +59,71 @@ export default function App() {
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [score, setScore] = useState<number>(0);
 
-  const loop = useRecitationLoop();
-  const ayahs = loop.pageContent?.ayahs || [];
-
-  useEffect(() => {
+const [state, setState] = useState<'idle' | 'loading' | 'reciting' | 'user-turn' | 'paused'>('idle');
+  const [surahId, setSurahIdState] = useState<number>(1);
+  const [hafizMode, setHafizMode] = useState<boolean>(false);
+  const [turnIndex, setTurnIndex] = useState<number>(0);
+  const [ayahs, setAyahs] = useState<{ number: number; numberInSurah: number; text: string }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [ayahIndex, setAyahIndex] = useState<number>(0);
+  const [progress, setProgress] = useState<{ current: number; duration: number }>({ current: 0, duration: 0 });
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const cancelRef = useRef<boolean>(false);
+  const surah = SURAHS.find((s) => s.id === surahId) ?? SURAHS[0];
+  const currentParticipant = CIRCLE[turnIndex] ?? CIRCLE[0];
+  const stopAudio = () => { if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ''; audioRef.current = null; } setProgress({ current: 0, duration: 0 }); };
+  const loadSurah = async (id: number) => {
+    try { const c = localStorage.getItem('hawliya_surah_v1_' + id); if (c) { const p = JSON.parse(c); if (p?.ayahs?.length) { setAyahs(p.ayahs); return p.ayahs; } } } catch {}
+const res = await fetch('https://alquran.cloud' + id +'/quran-uthmani');
+    const json = await res.json();
+    const list = json?.data?.ayahs || [];
+    setAyahs(list);
+    try { localStorage.setItem('hawliya_surah_v1_' + id, JSON.stringify({ ayahs: list })); } catch {}
+    return list;
+  };
+  useEffect(() => { loadSurah(surahId).catch(() => setError('تعذر تحميل الآيات')); }, [surahId]);
+const playFrom = async (shIdx: number, startA = 0) => {
+    cancelRef.current = false; stopAudio(); setError(null); setState('loading'); setTurnIndex(shIdx);
+    try {
+      const list = ayahs.length ? ayahs : await loadSurah(surahId);
+      if (cancelRef.current || !list.length) { setState('idle'); return; }
+      let t = shIdx;
+      for (let i = Math.max(0, Math.min(startA, list.length - 1)); i < list.length; i++) {
+        if (cancelRef.current) return;
+        setAyahIndex(i); setTurnIndex(t); const part = CIRCLE[t] ?? CIRCLE[0];
+        if (part.isUser) {
+          setState('user-turn');
+          await new Promise<void>((r) => { (window as any).__nextTurn = r; });
+          if (cancelRef.current) return;
+        } else {
+          setState('reciting');
+          const url = part.edition === 'ar.alzain'
+            ? 'https://everyayah.com' + String(surahId).padStart(3, '0') + String(list[i].numberInSurah).padStart(3, '0') + '.mp3'
+            : 'https://islamic.network' + part.edition + '/' + list[i].number + '.mp3';
+          await new Promise<void>((r) => {
+            const a = new Audio(url); audioRef.current = a;
+            a.ontimeupdate = () => setProgress({ current: a.currentTime || 0, duration: a.duration || 0 });
+            a.onended = () => r(); a.onerror = () => r(); a.play().catch(() => r());
+          });
+          if (cancelRef.current) return;
+        }
+        t = (t + 1) % CIRCLE.length;
+      }
+      if (!cancelRef.current) setState('idle');
+    } catch { if (!cancelRef.current) { setError('تعذر تشغيل التلاوة'); setState('idle'); } }
+  };
+  const loop = {
+    state, surah, surahId, hafizMode, setHafizMode, turnIndex, ayahIndex, progress, currentParticipant, error,
+    pageContent: { ayahs },
+    setSurahId: (id: number) => { cancelRef.current = true; stopAudio(); setSurahIdState(id); setAyahIndex(0); setState('idle'); },
+    start: (idx = 0) => playFrom(idx, ayahIndex),
+    stop: () => { cancelRef.current = true; stopAudio(); setState('idle'); setAyahIndex(0); },
+    pause: () => { if (audioRef.current && !audioRef.current.paused) { audioRef.current.pause(); setState('paused'); } },
+    resume: () => { if (audioRef.current && audioRef.current.paused) { audioRef.current.play().catch(() => {}); setState('reciting'); } },
+    seekTo: (s: number) => { if (audioRef.current && Number.isFinite(s)) { audioRef.current.currentTime = Math.max(0, Math.min(s, audioRef.current.duration || 0)); } },
+    jumpToAyah: (i: number) => { const c = Math.max(0, Math.min(i, Math.max(0, ayahs.length - 1))); setAyahIndex(c); if (state !== 'idle') playFrom(turnIndex, c); },
+    completeUserTurn: () => { if (typeof (window as any).__nextTurn === 'function') { (window as any).__nextTurn(); (window as any).__nextTurn = null; } },
+  };  useEffect(() => {
     try {
       setOfflineSaved(Boolean(localStorage.getItem('hawliya_surah_v1_' + loop.surahId)));
     } catch {
@@ -96,7 +167,6 @@ export default function App() {
 
   return (
     <div dir="rtl" className={'relative flex min-h-screen flex-col overflow-hidden transition-colors duration-500 ' + (light ? 'bg-amber-50 text-stone-900' : 'bg-emerald-950 text-amber-50')}>
-      {!light && <NightSky />}
       <header className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 px-3 py-2.5 backdrop-blur-md">
         <div className="flex items-center gap-2">
           <Lamp className="h-5 w-5 text-amber-400" />
@@ -126,9 +196,11 @@ export default function App() {
             <div className={'relative flex flex-col items-center rounded-2xl border py-4 ' + card}>
               <div className="relative flex h-56 w-56 items-center justify-center">
                 <div className="absolute inset-3 rounded-full border border-dashed border-amber-400/30" />
-                <Campfire />
-                {CIRCLE.map((p, idx) => {
-                  const angle = (idx / CIRCLE.length) * 2 * Math.PI - Math.PI / 2;
+            
+          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-amber-400/50 bg-amber-400/15 shadow-lg">
+  <Lamp className="h-8 w-8 text-amber-400" />
+</div>
+                {CIRCLE..MAP((p, idx) => {                  const angle = (idx / CIRCLE.length) * 2 * Math.PI - Math.PI / 2;
                   const x = Math.cos(angle) * 92;
                   const y = Math.sin(angle) * 92;
                   const active = loop.turnIndex === idx && loop.state !== 'idle';
@@ -268,19 +340,23 @@ export default function App() {
             <button type="button" onClick={() => setTasbihCount(0)} className="mt-6 flex items-center gap-1.5 text-xs text-amber-400/80"><RotateCcw className="h-3.5 w-3.5" /><span>تصفير العداد</span></button>
           </div>
         )}
-
-        {tab === 'about' && <AboutCard light={light} onToggleLight={() => setLight(!light)} />}
+{tab === 'about' && (
+          <div className="mx-auto w-full max-w-lg px-4 pt-6 text-center">
+            <div className={'rounded-3xl border p-6 shadow-xl ' + card}>
+              <Lamp className="mx-auto mb-3 h-10 w-10 text-amber-400" />
+              <h2 className="font-quran text-2xl font-bold text-amber-400">تطبيق حوليّة</h2>
+              <p className="mt-2 text-sm opacity-85">حلقة تلاوة تفاعلية للقرآن الكريم مع نخبة من كبار القراء واختبار الحفظ والأذكار والمسبحة.</p>
+            </div>
+          </div>
+        )}
       </main>
-
-      {loop.state === 'user-turn' && loop.pageContent && (
-        <UserTurnSheet pageContent={loop.pageContent} surahName={loop.surah.name} pageToSurah={(n) => SURAHS.find((s) => s.id === n)?.name ?? loop.surah.name} hafizMode={loop.hafizMode} onComplete={loop.completeUserTurn} />
-      )}
 
       <nav className={'fixed inset-x-0 bottom-0 z-30 border-t backdrop-blur-lg ' + (light ? 'border-amber-300 bg-white/95' : 'border-amber-500/25 bg-emerald-950/95')}>
         <div className="mx-auto flex max-w-lg justify-around py-2 text-[11px] font-bold">
           <button type="button" onClick={() => setTab('halaga')} className={tab === 'halaga' ? 'text-amber-400' : 'opacity-65'}>الحوليّة</button>
           <button type="button" onClick={() => setTab('challenge')} className={tab === 'challenge' ? 'text-amber-400' : 'opacity-65'}>التحدي</button>
-<button type="button" onClick={() => setTab('prayer')} className={tab === 'prayer' ? 'text-amber-400' : 'opacity-65'}>الصلاة</button>
+          <button type="button" onClick={() => setTab('adhkar')} className={tab === 'adhkar' ? 'text-amber-400' : 'opacity-65'}>الأذكار</button>
+          <button type="button" onClick={() => setTab('prayer')} className={tab === 'prayer' ? 'text-amber-400' : 'opacity-65'}>الصلاة</button>
           <button type="button" onClick={() => setTab('tasbih')} className={tab === 'tasbih' ? 'text-amber-400' : 'opacity-65'}>المسبحة</button>
           <button type="button" onClick={() => setTab('about')} className={tab === 'about' ? 'text-amber-400' : 'opacity-65'}>عن التطبيق</button>
         </div>

@@ -129,8 +129,67 @@ export default function App() {
     setDownloadingOffline(false);
   };
 
-  
-}
+ const playFrom = async (shIdx: number, startA = 0) => {
+    cancelRef.current = false; stopAudio(); setError(null); setState('loading'); setTurnIndex(shIdx);
+    try {
+      const list = ayahs.length ? ayahs : await loadSurah(surahId);
+      if (cancelRef.current || !list.length) { setState('idle'); return; }
+      let t = shIdx;
+      for (let i = Math.max(0, Math.min(startA, list.length - 1)); i < list.length; i++) {
+        if (cancelRef.current) return;
+        setAyahIndex(i); setTurnIndex(t); const part = CIRCLE[t] ?? CIRCLE[0];
+        if (part.isUser) {
+          setState('user-turn');
+          await new Promise<void>((r) => { (window as any).__nextTurn = r; });
+          if (cancelRef.current) return;
+        } else {
+          setState('reciting');
+          const url = getAudioUrl(part.folder, surahId, list[i].numberInSurah);
+          await new Promise<void>((r) => {
+            const a = new Audio(url); audioRef.current = a;
+            a.ontimeupdate = () => setProgress({ current: a.currentTime || 0, duration: a.duration || 0 });
+            a.onended = () => r(); a.onerror = () => r(); a.play().catch(() => r());
+          });
+          if (cancelRef.current) return;
+        }
+        t = (t + 1) % CIRCLE.length;
+      }
+      if (!cancelRef.current) setState('idle');
+    } catch { if (!cancelRef.current) { setError('تعذر تشغيل التلاوة'); setState('idle'); } }
+  };
+
+  const loop = {
+    state, surah, surahId, hafizMode, setHafizMode, turnIndex, ayahIndex, progress, currentParticipant, error,
+    setSurahId: (id: number) => { cancelRef.current = true; stopAudio(); setSurahIdState(id); setAyahIndex(0); setState('idle'); },
+    start: (idx = 0) => playFrom(idx, ayahIndex),
+    stop: () => { cancelRef.current = true; stopAudio(); setState('idle'); setAyahIndex(0); },
+    pause: () => { if (audioRef.current && !audioRef.current.paused) { audioRef.current.pause(); setState('paused'); } },
+    resume: () => { if (audioRef.current && audioRef.current.paused) { audioRef.current.play().catch(() => {}); setState('reciting'); } },
+    seekTo: (s: number) => { if (audioRef.current && Number.isFinite(s)) { audioRef.current.currentTime = Math.max(0, Math.min(s, audioRef.current.duration || 0)); } },
+    jumpToAyah: (i: number) => { const c = Math.max(0, Math.min(i, Math.max(0, ayahs.length - 1))); setAyahIndex(c); if (state !== 'idle') playFrom(turnIndex, c); },
+    completeUserTurn: () => { if (typeof (window as any).__nextTurn === 'function') { (window as any).__nextTurn(); (window as any).__nextTurn = null; } },
+  };
+
+  const challengeQuestions = useMemo(() => {
+    const valid = ayahs.map((a) => ({ ayah: a, words: a.text.trim().split(/\s+/).filter((w) => w.length >= 3) })).filter((x) => x.words.length >= 3);
+    const pool = ['الْعَالَمِينَ', 'الرَّحِيمِ', 'الْمُسْتَقِيمَ', 'الْحَكِيمُ', 'الْعَلِيمُ', 'الْغَفُورُ', 'النَّاسِ', 'الْأَرْضِ', 'السَّمَاوَاتِ', 'الْمُؤْمِنِينَ'];
+    if (valid.length === 0) return [{ ayahNum: 1, maskedText: 'الْحَمْدُ لِلَّهِ رَبِّ [ ...... ]', answer: 'الْعَالَمِينَ', options: ['الْعَالَمِينَ', 'الْمُفْلِحِينَ', 'الصَّابِرِينَ'] }];
+    return valid.map((item, idx) => {
+      const pos = Math.min(item.words.length - 1, (idx % (item.words.length - 1)) + 1);
+      const answer = item.words[pos];
+      const masked = [...item.words]; masked[pos] = '[ ...... ]';
+      const dist = pool.filter((d) => d !== answer);
+      const options = [answer, dist[idx % dist.length], dist[(idx + 3) % dist.length]].sort((a, b) => a.localeCompare(b, 'ar'));
+      return { ayahNum: item.ayah.numberInSurah, maskedText: masked.join(' '), answer, options };
+    });
+  }, [ayahs]);
+
+  const currentQuestion = challengeQuestions[qIdx % Math.max(1, challengeQuestions.length)];
+  const isPlaying = loop.state === 'reciting';
+  const isPaused = loop.state === 'paused';
+  const isActive = isPlaying || isPaused || loop.state === 'user-turn' || loop.state === 'loading';
+  const card = light ? 'border-amber-300 bg-white/95' : 'border-amber-500/30 bg-emerald-900/75'; 
+
   return (
     <div dir="rtl" className={'relative flex min-h-screen flex-col overflow-hidden transition-colors duration-500 ' + (light ? 'bg-amber-50 text-stone-900' : 'bg-emerald-950 text-amber-50')}>
       {!light && <NightSky />}
@@ -321,4 +380,4 @@ export default function App() {
       </nav>
     </div>
   );
-
+}

@@ -3,14 +3,14 @@ import { AboutCard } from './AboutCard';
 import { Campfire } from './Campfire';
 import { NightSky } from './NightSky';
 import { Rug } from './Rug';
-import { Sun, Moon, Flame, Trophy, Play, Pause, SkipForward, SkipBack, Download, CheckCircle2, Eye, EyeOff, Square, RotateCcw, Search, X, User, Users } from 'lucide-react';
+import { Sun, Moon, Flame, Trophy, Play, Pause, SkipForward, SkipBack, Download, CheckCircle2, Eye, EyeOff, Square, RotateCcw, Search, X } from 'lucide-react';
 
 type Tab = 'halaga' | 'challenge' | 'adhkar' | 'prayer' | 'tasbih' | 'about';
 
 const CIRCLE = [
-  { id: 'husary', name: 'محمود خليل الحصري', short: 'الحصري', folder: 'Husary_128kbps', cdn: 'ar.husary' },
-  { id: 'dosari', name: 'ياسر الدوسري', short: 'الدوسري', folder: 'Yasser_Ad-Dussary_128kbps', cdn: 'ar.yasseraldossari' },
   { id: 'alafasy', name: 'مشاري راشد العفاسي', short: 'العفاسي', folder: 'Alafasy_128kbps', cdn: 'ar.alafasy' },
+  { id: 'dosari', name: 'ياسر الدوسري', short: 'الدوسري', folder: 'Yasser_Ad-Dussary_128kbps', cdn: 'ar.yasseraldossari' },
+  { id: 'husary', name: 'محمود خليل الحصري', short: 'الحصري', folder: 'Husary_128kbps', cdn: 'ar.husary' },
   { id: 'maher', name: 'ماهر المعيقلي', short: 'المعيقلي', folder: 'MaherAlMuaiqly128kbps', cdn: 'ar.mahermuaiqly' },
 ];
 
@@ -65,6 +65,17 @@ function fmtTime(sec: number) {
   const s = Math.floor(sec % 60);
   return m + ':' + (s < 10 ? '0' : '') + s;
 }
+
+function SheikhAvatar() {
+  return (
+    <svg viewBox="0 0 36 36" className="h-6 w-6">
+      <circle cx="18" cy="15" r="7" fill="#d9a066" />
+      <path d="M11 13 C11 8, 25 8, 25 13 Z" fill="#ffffff" />
+      <rect x="11" y="12" width="14" height="2" rx="1" fill="#f59e0b" />
+      <path d="M8 33 C8 25, 28 25, 28 33 Z" fill="#065f46" />
+    </svg>
+  );
+}
 export default function App() {
   const [tab, setTab] = useState<Tab>('halaga');
   const [light, setLight] = useState<boolean>(false);
@@ -73,9 +84,8 @@ export default function App() {
   const [tasbihCount, setTasbihCount] = useState<number>(0);
   const [offlineSaved, setOfflineSaved] = useState<boolean>(false);
   const [downloadingOffline, setDownloadingOffline] = useState<boolean>(false);
-  const [selectedSheikhIdx, setSelectedSheikhIdx] = useState<number>(0);
-  const [soloMode, setSoloMode] = useState<boolean>(false);
-  const [choiceModalIdx, setChoiceModalIdx] = useState<number | null>(null);
+  const [activeSheikhIdx, setActiveSheikhIdx] = useState<number>(0);
+  const [wheelSteps, setWheelSteps] = useState<number>(0);
   const [surahModalOpen, setSurahModalOpen] = useState<boolean>(false);
   const [surahQuery, setSurahQuery] = useState<string>('');
   const [qIdx, setQIdx] = useState<number>(0);
@@ -85,17 +95,29 @@ export default function App() {
   const [state, setState] = useState<'idle' | 'loading' | 'reciting' | 'paused'>('idle');
   const [surahId, setSurahIdState] = useState<number>(1);
   const [hafizMode, setHafizMode] = useState<boolean>(false);
-  const [turnIndex, setTurnIndex] = useState<number>(0);
   const [ayahs, setAyahs] = useState<{ number: number; numberInSurah: number; text: string; juz: number; page: number }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [ayahIndex, setAyahIndex] = useState<number>(0);
   const [progress, setProgress] = useState<{ current: number; duration: number }>({ current: 0, duration: 0 });
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const cancelRef = useRef<boolean>(false);
+  const runIdRef = useRef<number>(0);
+  const dragStartXRef = useRef<number | null>(null);
 
   const surah = SURAHS.find((s) => s.id === surahId) ?? SURAHS[0];
-  const currentParticipant = CIRCLE[turnIndex] ?? CIRCLE[0];
-  const stopAudio = () => { if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ''; audioRef.current = null; } setProgress({ current: 0, duration: 0 }); };
+  const currentParticipant = CIRCLE[activeSheikhIdx] ?? CIRCLE[0];
+
+  const stopAudio = () => {
+    runIdRef.current += 1;
+    if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      audioRef.current.ontimeupdate = null;
+      audioRef.current.pause();
+      audioRef.current.src = '';
+      audioRef.current = null;
+    }
+    setProgress({ current: 0, duration: 0 });
+  };
 
   const getPrimaryAudio = (folder: string, sId: number, aInSurah: number) =>
     'https://everyayah.' + 'com/data/' + folder + '/' + String(sId).padStart(3, '0') + String(aInSurah).padStart(3, '0') + '.mp3';
@@ -105,7 +127,7 @@ export default function App() {
 
   const loadSurah = async (id: number) => {
     try {
-      const c = localStorage.getItem('hawliya_surah_v7_' + id);
+      const c = localStorage.getItem('hawliya_surah_v8_' + id);
       if (c) { const p = JSON.parse(c); if (p?.ayahs?.length) { setAyahs(p.ayahs); return p.ayahs; } }
     } catch {}
     const res = await fetch('https://cdn.jsdelivr.' + 'net/npm/quran-json@3.1.2/dist/chapters/' + id + '.json');
@@ -121,14 +143,14 @@ export default function App() {
       page: Math.min(604, Math.floor((globalOffset + v.id) / 10.3) + 1),
     }));
     setAyahs(list);
-    try { localStorage.setItem('hawliya_surah_v7_' + id, JSON.stringify({ ayahs: list })); } catch {}
+    try { localStorage.setItem('hawliya_surah_v8_' + id, JSON.stringify({ ayahs: list })); } catch {}
     return list;
   };
 
   useEffect(() => {
     setError(null);
     loadSurah(surahId).catch(() => setError('تعذر تحميل السورة — تحقق من الاتصال'));
-    try { setOfflineSaved(Boolean(localStorage.getItem('hawliya_audio_saved_v7_' + surahId))); } catch { setOfflineSaved(false); }
+    try { setOfflineSaved(Boolean(localStorage.getItem('hawliya_audio_saved_v8_' + surahId))); } catch { setOfflineSaved(false); }
     setQIdx(0); setSelectedChoice(null);
   }, [surahId]);
 
@@ -136,59 +158,92 @@ export default function App() {
     if (!ayahs.length || downloadingOffline) return;
     setDownloadingOffline(true);
     try {
-      localStorage.setItem('hawliya_surah_v7_' + surahId, JSON.stringify({ ayahs }));
+      localStorage.setItem('hawliya_surah_v8_' + surahId, JSON.stringify({ ayahs }));
       if ('caches' in window) {
-        const cache = await caches.open('hawliya-offline-v7');
-        const part = CIRCLE[selectedSheikhIdx] ?? CIRCLE[0];
+        const cache = await caches.open('hawliya-offline-v8');
+        const part = CIRCLE[activeSheikhIdx] ?? CIRCLE[0];
         await Promise.all(ayahs.slice(0, 60).map((a) => cache.add(getPrimaryAudio(part.folder, surahId, a.numberInSurah)).catch(() => cache.add(getFallbackAudio(part.cdn, a.number)).catch(() => {}))));
       }
-      localStorage.setItem('hawliya_audio_saved_v7_' + surahId, '1');
+      localStorage.setItem('hawliya_audio_saved_v8_' + surahId, '1');
       setOfflineSaved(true);
     } catch {}
     setDownloadingOffline(false);
   };
 
-  const playFrom = async (shIdx: number, startA = 0, isSolo = soloMode) => {
-    cancelRef.current = false; stopAudio(); setError(null); setState('loading'); setTurnIndex(shIdx);
+  const playSurahSolo = async (shIdx: number, startA = 0, sIdOverride?: number) => {
+    stopAudio();
+    const myRunId = runIdRef.current;
+    const targetSurahId = sIdOverride ?? surahId;
+    setError(null);
+    setState('loading');
+    const part = CIRCLE[shIdx] ?? CIRCLE[0];
     try {
-      const list = ayahs.length ? ayahs : await loadSurah(surahId);
-      if (cancelRef.current || !list.length) { setState('idle'); return; }
-      let t = shIdx;
+      const list = (!sIdOverride && ayahs.length) ? ayahs : await loadSurah(targetSurahId);
+      if (runIdRef.current !== myRunId || !list.length) { if (runIdRef.current === myRunId) setState('idle'); return; }
       const startIdx = Math.max(0, Math.min(startA, list.length - 1));
-      let currentPage = list[startIdx].page;
       for (let i = startIdx; i < list.length; i++) {
-        if (cancelRef.current) return;
-        if (!isSolo && list[i].page !== currentPage) {
-          currentPage = list[i].page;
-          t = (t + 1) % CIRCLE.length;
-        }
-        setAyahIndex(i); setTurnIndex(t); const part = CIRCLE[t] ?? CIRCLE[0];
+        if (runIdRef.current !== myRunId) return;
+        setAyahIndex(i);
         setState('reciting');
-        const primaryUrl = getPrimaryAudio(part.folder, surahId, list[i].numberInSurah);
+        const primaryUrl = getPrimaryAudio(part.folder, targetSurahId, list[i].numberInSurah);
         const fallbackUrl = getFallbackAudio(part.cdn, list[i].number);
         await new Promise<void>((r) => {
-          const a = new Audio(primaryUrl); audioRef.current = a;
+          const a = new Audio(primaryUrl);
+          audioRef.current = a;
           let triedFallback = false;
-          a.ontimeupdate = () => setProgress({ current: a.currentTime || 0, duration: a.duration || 0 });
+          a.ontimeupdate = () => { if (runIdRef.current === myRunId) setProgress({ current: a.currentTime || 0, duration: a.duration || 0 }); };
           a.onended = () => r();
-          a.onerror = () => { if (!triedFallback) { triedFallback = true; a.src = fallbackUrl; a.play().catch(() => r()); } else { r(); } };
-          a.play().catch(() => { if (!triedFallback) { triedFallback = true; a.src = fallbackUrl; a.play().catch(() => r()); } else { r(); } });
+          a.onerror = () => {
+            if (runIdRef.current !== myRunId) { r(); return; }
+            if (!triedFallback) { triedFallback = true; a.src = fallbackUrl; a.play().catch(() => r()); }
+            else { r(); }
+          };
+          a.play().catch(() => {
+            if (runIdRef.current !== myRunId) { r(); return; }
+            if (!triedFallback) { triedFallback = true; a.src = fallbackUrl; a.play().catch(() => r()); }
+            else { r(); }
+          });
         });
-        if (cancelRef.current) return;
+        if (runIdRef.current !== myRunId) return;
       }
-      if (!cancelRef.current) setState('idle');
-    } catch { if (!cancelRef.current) { setError('تعذر تشغيل التلاوة'); setState('idle'); } }
+      if (runIdRef.current === myRunId) {
+        setState('idle');
+        setAyahIndex(0);
+      }
+    } catch {
+      if (runIdRef.current === myRunId) { setError('تعذر تشغيل التلاوة'); setState('idle'); }
+    }
+  };
+
+  const selectSheikhToBottom = (targetIdx: number, autoPlay = true) => {
+    const n = CIRCLE.length;
+    const currentMod = ((wheelSteps % n) + n) % n;
+    let diff = targetIdx - currentMod;
+    if (diff > n / 2) diff -= n;
+    if (diff < -n / 2) diff += n;
+    setWheelSteps((prev) => prev + diff);
+    setActiveSheikhIdx(targetIdx);
+    if (autoPlay) playSurahSolo(targetIdx, 0);
+  };
+
+  const rotateWheelBy = (delta: number) => {
+    const n = CIRCLE.length;
+    const nextSteps = wheelSteps + delta;
+    const nextIdx = ((nextSteps % n) + n) % n;
+    setWheelSteps(nextSteps);
+    setActiveSheikhIdx(nextIdx);
+    if (state !== 'idle') playSurahSolo(nextIdx, ayahIndex);
   };
 
   const loop = {
-    state, surah, surahId, hafizMode, setHafizMode, turnIndex, ayahIndex, progress, currentParticipant, error,
-    setSurahId: (id: number) => { cancelRef.current = true; stopAudio(); setSurahIdState(id); setAyahIndex(0); setState('idle'); },
-    start: (idx = 0, isSolo = soloMode) => playFrom(idx, ayahIndex, isSolo),
-    stop: () => { cancelRef.current = true; stopAudio(); setState('idle'); setAyahIndex(0); },
+    state, surah, surahId, hafizMode, setHafizMode, ayahIndex, progress, currentParticipant, error,
+    setSurahId: (id: number) => { stopAudio(); setSurahIdState(id); setAyahIndex(0); setState('idle'); },
+    start: () => playSurahSolo(activeSheikhIdx, ayahIndex),
+    stop: () => { stopAudio(); setState('idle'); setAyahIndex(0); },
     pause: () => { if (audioRef.current && !audioRef.current.paused) { audioRef.current.pause(); setState('paused'); } },
     resume: () => { if (audioRef.current && audioRef.current.paused) { audioRef.current.play().catch(() => {}); setState('reciting'); } },
     seekTo: (s: number) => { if (audioRef.current && Number.isFinite(s)) { audioRef.current.currentTime = Math.max(0, Math.min(s, audioRef.current.duration || 0)); } },
-    jumpToAyah: (i: number) => { const c = Math.max(0, Math.min(i, Math.max(0, ayahs.length - 1))); setAyahIndex(c); if (state !== 'idle') playFrom(turnIndex, c, soloMode); },
+    jumpToAyah: (i: number) => { const c = Math.max(0, Math.min(i, Math.max(0, ayahs.length - 1))); setAyahIndex(c); if (state !== 'idle') playSurahSolo(activeSheikhIdx, c); },
   };
 
   const challengeQuestions = useMemo(() => {
@@ -211,7 +266,7 @@ export default function App() {
   const isPaused = loop.state === 'paused';
   const isActive = isPlaying || isPaused || loop.state === 'loading';
   const card = light ? 'border-amber-300 bg-white/95' : 'border-amber-500/30 bg-emerald-900/75';
-  return (
+return (
     <div dir="rtl" className={'relative flex min-h-screen flex-col overflow-hidden transition-colors duration-500 ' + (light ? 'bg-amber-50 text-stone-900' : 'bg-emerald-950 text-amber-50')}>
       {!light && <NightSky />}
       <header className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 px-3 py-2.5 backdrop-blur-md">
@@ -242,32 +297,45 @@ export default function App() {
         {tab === 'halaga' && (
           <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 px-3 pt-3">
             <div className={'relative flex flex-col items-center rounded-2xl border py-4 ' + card}>
-              <div className="relative flex h-64 w-64 items-center justify-center">
-                <Rug />
-                <Campfire />
+              <div
+                onPointerDown={(e) => { dragStartXRef.current = e.clientX; }}
+                onPointerUp={(e) => {
+                  if (dragStartXRef.current !== null) {
+                    const dx = e.clientX - dragStartXRef.current;
+                    if (Math.abs(dx) > 28) rotateWheelBy(dx > 0 ? 1 : -1);
+                    dragStartXRef.current = null;
+                  }
+                }}
+                className="relative flex h-64 w-64 touch-pan-y select-none items-center justify-center"
+              >
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><Rug /></div>
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><Campfire /></div>
                 {CIRCLE.map((p, idx) => {
-                  const angle = (idx / CIRCLE.length) * 2 * Math.PI - Math.PI / 2;
-                  const x = Math.cos(angle) * 102;
-                  const y = Math.sin(angle) * 102;
-                  const active = loop.turnIndex === idx && loop.state !== 'idle';
-                  const picked = selectedSheikhIdx === idx && loop.state === 'idle';
-                  const cls = active ? 'scale-110 border-amber-300 bg-amber-400 text-stone-950 shadow-lg' : picked ? 'border-emerald-400 bg-emerald-800/90 text-amber-200 ring-2 ring-amber-400/60' : 'border-amber-500/40 bg-emerald-950/90 text-amber-100';
+                  const baseAngleDeg = 90 + (idx - wheelSteps) * (360 / CIRCLE.length);
+                  const rad = (baseAngleDeg * Math.PI) / 180;
+                  const x = Math.cos(rad) * 102;
+                  const y = Math.sin(rad) * 102;
+                  const isBottom = activeSheikhIdx === idx;
+                  const cls = isBottom ? 'scale-110 border-amber-300 bg-amber-400 text-stone-950 shadow-xl ring-4 ring-amber-400/40' : 'border-amber-500/40 bg-emerald-950/90 text-amber-100 opacity-85';
                   return (
-                    <button key={p.id} type="button" onClick={() => setChoiceModalIdx(idx)} style={{ transform: 'translate(' + x + 'px, ' + y + 'px)' }} className={'absolute flex h-14 w-14 flex-col items-center justify-center rounded-full border text-[11px] font-bold shadow-md transition ' + cls}>
-                      <span>{p.short}</span>
+                    <button key={p.id} type="button" onClick={() => selectSheikhToBottom(idx, true)} style={{ transform: 'translate(' + x.toFixed(1) + 'px, ' + y.toFixed(1) + 'px)' }} className={'absolute flex h-16 w-16 flex-col items-center justify-center rounded-full border text-[10px] font-bold shadow-md transition-all duration-500 ' + cls}>
+                      <SheikhAvatar />
+                      <span className="mt-0.5 leading-none">{p.short}</span>
                     </button>
                   );
                 })}
               </div>
-              <div className="mt-1 text-center text-xs">
-                <span className="opacity-85">{soloMode ? 'قراءة منفردة للسورة كاملة: ' + (CIRCLE[selectedSheikhIdx]?.name || '') : 'اضغط على أي شيخ لاختيار السورة كاملة لوحده أو التلاوة بالصفحة مع الحلقة'}</span>
+              <div className="mt-2 flex items-center gap-3 text-xs">
+                <button type="button" onClick={() => rotateWheelBy(-1)} className="rounded-lg border border-amber-500/30 bg-emerald-950/60 px-2.5 py-1 text-amber-300">تدوير ⟳</button>
+                <span className="font-bold text-amber-300">القارئ المختار: {currentParticipant.name}</span>
+                <button type="button" onClick={() => rotateWheelBy(1)} className="rounded-lg border border-amber-500/30 bg-emerald-950/60 px-2.5 py-1 text-amber-300">⟲ تدوير</button>
               </div>
             </div>
 
             <div className={'w-full rounded-2xl border p-3 shadow-lg backdrop-blur-md ' + card}>
               <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-bold text-amber-400">{isActive ? 'القارئ: ' + loop.currentParticipant.name + (soloMode ? ' (السورة كاملة)' : ' (بالصفحة)') : 'سورة ' + loop.surah.name}</span>
-                <span className="opacity-75">صفحة {ayahs[loop.ayahIndex]?.page || 1} • آية {Math.min(loop.ayahIndex + 1, Math.max(1, ayahs.length))} / {ayahs.length || loop.surah.count}</span>
+                <span className="font-bold text-amber-400">{isActive ? 'يتلو الآن: ' + loop.currentParticipant.name : 'سورة ' + loop.surah.name + ' (' + loop.currentParticipant.short + ')'}</span>
+                <span className="opacity-75">آية {Math.min(loop.ayahIndex + 1, Math.max(1, ayahs.length))} من {ayahs.length || loop.surah.count}</span>
               </div>
               <div className="mb-2 flex items-center gap-2 text-[10px] opacity-80">
                 <span>{fmtTime(loop.progress.current)}</span>
@@ -279,7 +347,7 @@ export default function App() {
                 {isPlaying ? (
                   <button type="button" onClick={() => loop.pause()} className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-400 text-stone-950 shadow-md"><Pause className="h-5 w-5" /></button>
                 ) : (
-                  <button type="button" onClick={() => (isPaused ? loop.resume() : loop.start(selectedSheikhIdx, soloMode))} className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-400 text-stone-950 shadow-md"><Play className="h-5 w-5" /></button>
+                  <button type="button" onClick={() => (isPaused ? loop.resume() : loop.start())} className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-400 text-stone-950 shadow-md"><Play className="h-5 w-5" /></button>
                 )}
                 <button type="button" onClick={() => loop.jumpToAyah(loop.ayahIndex + 1)} className="rounded-full border border-amber-500/30 bg-emerald-950/60 p-2 text-amber-300"><SkipBack className="h-4 w-4" /></button>
                 {isActive && (<button type="button" onClick={() => loop.stop()} className="rounded-full border border-red-400/40 bg-red-950/40 p-2 text-red-300"><Square className="h-4 w-4" /></button>)}
@@ -308,7 +376,8 @@ export default function App() {
             </div>
           </div>
         )}
-        {tab === 'challenge' && (
+
+       {tab === 'challenge' && (
           <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 pt-4">
             <div className={'rounded-3xl border p-5 shadow-xl ' + card}>
               <div className="mb-4 flex items-center justify-between">
@@ -384,33 +453,11 @@ export default function App() {
         {tab === 'about' && <AboutCard lightMode={light} />}
       </main>
 
-      {choiceModalIdx !== null && CIRCLE[choiceModalIdx] && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border-2 border-amber-400/60 bg-emerald-950 p-5 text-amber-50 shadow-2xl">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="font-quran text-xl font-bold text-amber-400">الشيخ {CIRCLE[choiceModalIdx].name}</span>
-              <button type="button" onClick={() => setChoiceModalIdx(null)} className="rounded-full bg-amber-500/15 p-1.5 text-amber-300"><X className="h-4 w-4" /></button>
-            </div>
-            <p className="mb-4 text-xs opacity-80">اختر طريقة الاستماع:</p>
-            <div className="flex flex-col gap-2.5">
-              <button type="button" onClick={() => { const idx = choiceModalIdx; setChoiceModalIdx(null); setSoloMode(true); setSelectedSheikhIdx(idx); setSurahQuery(''); setSurahModalOpen(true); }} className="flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-sm font-bold text-stone-950 shadow">
-                <User className="h-4 w-4" />
-                <span>قراءة السورة كاملة لوحده (اختر السورة)</span>
-              </button>
-              <button type="button" onClick={() => { const idx = choiceModalIdx; setChoiceModalIdx(null); setSoloMode(false); setSelectedSheikhIdx(idx); loop.start(idx, false); }} className="flex items-center justify-center gap-2 rounded-2xl border border-amber-400/50 bg-emerald-900/70 px-4 py-3 text-sm font-bold text-amber-200">
-                <Users className="h-4 w-4" />
-                <span>تلاوة مع الحلقة (صفحة بصفحة)</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {surahModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="flex max-h-[82vh] w-full max-w-md flex-col rounded-3xl border-2 border-amber-400/60 bg-emerald-950 p-4 text-amber-50 shadow-2xl">
             <div className="mb-3 flex items-center justify-between border-b border-amber-500/25 pb-2.5">
-              <span className="font-quran text-xl font-bold text-amber-400">{soloMode ? 'اختر سورة ليقرأها ' + CIRCLE[selectedSheikhIdx]?.short + ' كاملة' : 'فهرس سور القرآن الكريم (114)'}</span>
+              <span className="font-quran text-xl font-bold text-amber-400">اختر سورة ليقرأها {currentParticipant.short} كاملة</span>
               <button type="button" onClick={() => setSurahModalOpen(false)} className="rounded-full bg-amber-500/15 p-1.5 text-amber-300"><X className="h-4 w-4" /></button>
             </div>
             <div className="relative mb-3">
@@ -419,7 +466,7 @@ export default function App() {
             </div>
             <div className="grid grid-cols-2 gap-2 overflow-y-auto pl-1">
               {filteredSurahs.map((s) => (
-                <button key={s.id} type="button" onClick={() => { loop.setSurahId(s.id); setSurahModalOpen(false); setTimeout(() => playFrom(selectedSheikhIdx, 0, soloMode), 350); }} className={'flex items-center justify-between rounded-2xl border px-3 py-2.5 text-right transition ' + (s.id === loop.surahId ? 'border-amber-400 bg-amber-400/20 font-bold text-amber-300' : 'border-amber-500/20 bg-emerald-900/40 hover:border-amber-400/50')}>
+                <button key={s.id} type="button" onClick={() => { loop.setSurahId(s.id); setSurahModalOpen(false); playSurahSolo(activeSheikhIdx, 0, s.id); }} className={'flex items-center justify-between rounded-2xl border px-3 py-2.5 text-right transition ' + (s.id === loop.surahId ? 'border-amber-400 bg-amber-400/20 font-bold text-amber-300' : 'border-amber-500/20 bg-emerald-900/40 hover:border-amber-400/50')}>
                   <div>
                     <div className="font-quran text-base">{s.id}. {s.name}</div>
                     <div className="text-[10px] opacity-70">{s.count} آية</div>
@@ -431,6 +478,7 @@ export default function App() {
           </div>
         </div>
       )}
+
       <nav className={'fixed inset-x-0 bottom-0 z-30 border-t backdrop-blur-lg ' + (light ? 'border-amber-300 bg-white/95' : 'border-amber-500/25 bg-emerald-950/95')}>
         <div className="mx-auto flex max-w-lg justify-around py-2 text-[11px] font-bold">
           <button type="button" onClick={() => setTab('halaga')} className={tab === 'halaga' ? 'text-amber-400' : 'opacity-65'}>الحوليّة</button>
